@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Rhythm Boss</title>
+
+<style>
+  body {
+    font-family: Arial;
+    text-align: center;
+    background: #f2f2f2;
+  }
+
+  #game {
+    margin-top: 40px;
+    white-space: nowrap;
+  }
+
+  .arrow {
+    display: inline-block;
+    width: 70px;
+    height: 70px;
+    margin: 6px;
+    font-size: 45px;
+    line-height: 70px;
+    border: 3px solid black;
+    background: white;
+  }
+
+  .current { background: #ddd; }
+  .correct { background: green; color: white; }
+
+  #hpBar {
+    width: 300px;
+    height: 20px;
+    background: #555;
+    margin: 20px auto;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  #hp {
+    height: 100%;
+    width: 100%;
+    background: red;
+  }
+
+  #victoryScreen {
+    display: none;
+    margin-top: 40px;
+    font-size: 48px;
+    font-weight: bold;
+    color: green;
+  }
+
+  #instructions {
+    margin-top: 40px;
+    font-size: 16px;
+    color: #333;
+  }
+</style>
+
+</head>
+<body>
+
+<h2>Rhythm Boss</h2>
+
+<div id="hpBar"><div id="hp"></div></div>
+
+<div id="game"></div>
+
+<div id="victoryScreen">VICTORY</div>
+
+<div id="instructions">
+  <p><b>How to play:</b></p>
+  <p>Use the arrow keys (↑ ↓ ← →) to match the pattern.</p>
+  <p>Green = correct input</p>
+  <p>Wrong input = lose progress</p>
+  <p>Complete each 5-arrow pattern to move to the next round.</p>
+  <p>Defeat the boss by reducing its HP to 0.</p>
+</div>
+
+<script>
+  let audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  const arrows = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+  const symbols = {
+    ArrowUp: "↑",
+    ArrowDown: "↓",
+    ArrowLeft: "←",
+    ArrowRight: "→"
+  };
+
+  let pattern = [];
+  let currentIndex = 0;
+  let bossHP = 100;
+  let gameWon = false;
+
+  const gameDiv = document.getElementById("game");
+  const hpBar = document.getElementById("hp");
+  const victoryScreen = document.getElementById("victoryScreen");
+
+  function generatePattern() {
+    pattern = [];
+    for (let i = 0; i < 5; i++) {
+      pattern.push(arrows[Math.floor(Math.random() * arrows.length)]);
+    }
+  }
+
+  function render() {
+    gameDiv.innerHTML = "";
+
+    pattern.forEach((arrow, index) => {
+      const div = document.createElement("div");
+      div.className = "arrow";
+      div.textContent = symbols[arrow];
+
+      if (index < currentIndex) div.classList.add("correct");
+      if (index === currentIndex) div.classList.add("current");
+
+      gameDiv.appendChild(div);
+    });
+  }
+
+  function playTone(freq, time = 0.1) {
+    let osc = audioCtx.createOscillator();
+    let gain = audioCtx.createGain();
+
+    osc.type = "square";
+    osc.frequency.value = freq;
+
+    gain.gain.value = 0.05;
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start();
+    osc.stop(audioCtx.currentTime + time);
+  }
+
+  function updateHP(amount) {
+    bossHP -= amount;
+    if (bossHP < 0) bossHP = 0;
+
+    hpBar.style.width = bossHP + "%";
+
+    if (bossHP === 0 && !gameWon) {
+      winGame();
+    }
+  }
+
+  // 🎵 BETTER VICTORY SONG
+  function victorySong() {
+    const melody = [
+      523, 659, 784, 659,
+      523, 784, 1047
+    ];
+
+    let i = 0;
+
+    let interval = setInterval(() => {
+      playTone(melody[i], 0.2);
+      i++;
+    }, 250);
+
+    setTimeout(() => clearInterval(interval), 2000);
+  }
+
+  function winGame() {
+    gameWon = true;
+
+    victoryScreen.style.display = "block";
+
+    document.removeEventListener("keydown", handleKey);
+
+    victorySong();
+  }
+
+  function nextRound() {
+    currentIndex = 0;
+    generatePattern();
+    render();
+  }
+
+  function handleKey(e) {
+    if (!arrows.includes(e.key) || gameWon) return;
+
+    playTone(300);
+
+    if (e.key === pattern[currentIndex]) {
+      currentIndex++;
+      updateHP(3);
+    } else {
+      currentIndex = 0;
+      updateHP(-5);
+    }
+
+    if (currentIndex >= pattern.length) {
+      nextRound();
+    }
+
+    render();
+  }
+
+  document.addEventListener("keydown", handleKey);
+
+  function bossMusic() {
+    if (gameWon) return;
+
+    playTone(180 + Math.random() * 120, 0.08);
+    setTimeout(bossMusic, 200);
+  }
+
+  // start
+  generatePattern();
+  render();
+  bossMusic();
+</script>
+
+</body>
+</html>
